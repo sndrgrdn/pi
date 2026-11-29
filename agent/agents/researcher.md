@@ -8,6 +8,7 @@ inheritProjectContext: true
 inheritGlobalContext: true
 skills: checkout
 async: true
+timeoutMs: 3600000
 ---
 
 # Scope

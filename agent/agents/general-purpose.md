@@ -7,4 +7,5 @@ inheritProjectContext: true
 inheritGlobalContext: true
 inheritSkills: true
 allowNestedSubagents: true
+timeoutMs: 3600000
 ---

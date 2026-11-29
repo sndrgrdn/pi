@@ -26,7 +26,6 @@ When writing or editing an RFC, a glossary, an AGENTS.md, a skill, or any other 
 - /skill:precise-naming for titles, file names, and terms,
 - /skill:domain-modeling for glossary terms and RFC statements,
 - /skill:writing-for-agents for anything an agent reads,
-- /skill:simplify to cut duplication and lines that do no work.
 
 ## Autonomy
 
