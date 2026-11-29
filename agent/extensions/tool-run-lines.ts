@@ -1,13 +1,15 @@
 import { homedir } from "node:os";
 import type {
   ExtensionAPI,
+  ExtensionContext,
   Theme,
   ThemeColor,
   ToolRenderers,
 } from "@earendil-works/pi-coding-agent";
-import { Box, type Component, Text, TruncatedText } from "@earendil-works/pi-tui";
+import { Box, type Component, Container, Text, TruncatedText } from "@earendil-works/pi-tui";
 import { Option } from "effect";
 import * as Schema from "effect/Schema";
+import { type ToolRun, ToolRuns } from "./utils/tool-runs.ts";
 
 type RenderCall = NonNullable<ToolRenderers["renderCall"]>;
 
@@ -99,17 +101,31 @@ function label(toolName: string, args: Parameters<RenderCall>[0]): string {
   }
 }
 
-function textOf(result: Parameters<RenderResult>[0]): string {
-  return result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
+function runLine(run: ToolRun, theme: Theme, pad: number): Component {
+  const count = run.calls.length;
+  const head = `${otherIcon.icon} ${count} ${count === 1 ? "tool" : "tools"}`;
+  const running = run.calls.findLast((call) => !call.finished);
+  const live = `${theme.fg(otherIcon.color, head)}${theme.fg("muted", " · ")}`;
+
+  if (running) {
+    const { icon, color } = icons.get(running.name) ?? otherIcon;
+
+    return new TruncatedText(
+      `${live}${theme.fg(color, icon)} ${theme.fg("text", label(running.name, running.args))}`,
+      pad,
+    );
+  }
+
+  if (run.thinking) return new TruncatedText(`${live}${theme.fg("thinkingText", "Thinking")}`, pad);
+
+  const failed = run.calls.filter((call) => call.failed).length;
+  const failures = failed ? theme.fg("error", ` · ${failed} failed`) : "";
+
+  return new TruncatedText(theme.fg("muted", head) + failures, pad);
 }
 
-function firstLine(text: string): string {
-  return (
-    text
-      .split("\n")
-      .find((part) => part.trim())
-      ?.trim() ?? ""
-  );
+function textOf(result: Parameters<RenderResult>[0]): string {
+  return result.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
 }
 
 function delegate(
@@ -142,7 +158,42 @@ function shellBox(context: RenderContext, theme: Theme): Box {
   return box;
 }
 
-export default function minimalToolRows(pi: ExtensionAPI) {
+export default function toolRunLines(pi: ExtensionAPI) {
+  let runs = new ToolRuns();
+  const invalidators = new Map<string, () => void>();
+
+  const refresh = (changed: ToolRun[]) => {
+    for (const run of changed) invalidators.get(run.leaderId)?.();
+  };
+
+  const rebuild = (ctx: ExtensionContext) => {
+    runs = new ToolRuns();
+
+    for (const entry of ctx.sessionManager.getBranch()) {
+      if (entry.type === "message") runs.observe(entry.message);
+    }
+
+    runs.endRun();
+
+    const pending = [...invalidators.values()];
+
+    invalidators.clear();
+
+    for (const invalidate of pending) invalidate();
+  };
+
+  pi.on("session_start", (_event, ctx) => {
+    ctx.ui.setHiddenThinkingLabel("");
+    rebuild(ctx);
+  });
+  pi.on("session_tree", (_event, ctx) => rebuild(ctx));
+  pi.on("message_update", (event) => refresh(runs.observe(event.message)));
+  pi.on("message_end", (event) => refresh(runs.observe(event.message)));
+  pi.on("tool_execution_end", (event) =>
+    refresh(runs.observeResult(event.toolCallId, event.isError)),
+  );
+  pi.on("agent_end", () => refresh(runs.endRun()));
+
   pi.registerToolRenderer((toolName, next) => {
     const base = next();
     const ownsShell = base?.renderShell === "self";
@@ -151,15 +202,13 @@ export default function minimalToolRows(pi: ExtensionAPI) {
       renderShell: "self",
       renderCall(args, theme, context) {
         if (!context.expanded) {
-          const { icon, color } = icons.get(toolName) ?? otherIcon;
-          const text = label(toolName, args);
+          invalidators.set(context.toolCallId, context.invalidate);
 
-          return new TruncatedText(
-            context.isError
-              ? theme.fg("error", `${icon} ${text}`)
-              : `${theme.fg(color, icon)} ${theme.fg(context.isPartial ? "muted" : "text", text)}`,
-            context.outputPad + 2,
-          );
+          const run = runs.runOf(context.toolCallId);
+
+          if (run?.leaderId !== context.toolCallId) return new Container();
+
+          return runLine(run, theme, context.outputPad + 2);
         }
 
         const call = base?.renderCall
@@ -175,14 +224,7 @@ export default function minimalToolRows(pi: ExtensionAPI) {
         return box;
       },
       renderResult(result, options, theme, context) {
-        if (!options.expanded) {
-          if (!context.isError) return new Text("", 0, 0);
-
-          return new TruncatedText(
-            theme.fg("error", firstLine(textOf(result)) || "failed"),
-            context.outputPad + 4,
-          );
-        }
+        if (!options.expanded) return new Container();
 
         const rendered = base?.renderResult
           ? delegate(context, "baseResult", (delegated) =>
@@ -200,7 +242,7 @@ export default function minimalToolRows(pi: ExtensionAPI) {
 
         if (box instanceof Box) box.addChild(rendered);
 
-        return new Text("", 0, 0);
+        return new Container();
       },
     };
   });
