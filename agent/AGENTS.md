@@ -12,20 +12,9 @@ Verify every factual claim before you report it: run the command, read the file,
 
 ## Coding
 
-Use /skill:coding-standards when writing or changing code.
-
 Put temporary work files in `./tmp` if it exists, otherwise use the system temporary directory.
 
 When explaining how a dependency works, read its source. Use /skill:checkout for the  dependency, or use `bundle open` or equivalent.
-
-## Writing docs
-
-When writing or editing an RFC, a glossary, an AGENTS.md, a skill, or any other doc, apply these skills together:
-
-- /skill:technical-writing (`/Users/sander/.pi/agent/git/github.com/sndrgrdn/pstack-pi/upstream/skills/technical-writing/SKILL.md`) for structure and sentences,
-- /skill:precise-naming for titles, file names, and terms,
-- /skill:domain-modeling for glossary terms and RFC statements,
-- /skill:writing-for-agents for anything an agent reads,
 
 ## Autonomy
 
