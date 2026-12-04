@@ -10,3 +10,5 @@ agent/missions
 agent/pi-subagents
 agent/run-history.jsonl
 agent/extensions/meridian
+agent/intercom/broker.pid
+agent/themes/omarchy-system.json
