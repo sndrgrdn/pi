@@ -59,18 +59,13 @@ describe("ToolRuns", () => {
       "c",
       "d",
     ]);
-  });
-
-  it("marks the run as thinking only while the model thinks after a tool call", () => {
-    const runs = new ToolRuns();
-
-    runs.observe(assistant(thinking));
-    runs.observe(assistant(call("a")));
-    expect(runs.observe(assistant(thinking))).toEqual([runs.runOf("a")]);
-    expect(runs.runOf("a")?.thinking).toBe(true);
-
-    runs.observe(assistant(thinking, text("Done.")));
-    expect(runs.runOf("a")?.thinking).toBe(false);
+    expect(["a", "b", "c", "d"].map((id) => runs.runOf(id)?.ended)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(runs.endRun()).toEqual([runs.runOf("d")]);
   });
 
   it("reports no change when the same streaming message is observed again", () => {
@@ -79,6 +74,16 @@ describe("ToolRuns", () => {
 
     expect(runs.observe(message)).toHaveLength(1);
     expect(runs.observe(message)).toEqual([]);
+  });
+
+  it("keeps a run open when a streamed message with leading text is observed again", () => {
+    const runs = new ToolRuns();
+    const message = assistant(text("Looking."), call("a"));
+
+    runs.observe(message);
+
+    expect(runs.observe(message)).toEqual([]);
+    expect(runs.runOf("a")?.ended).toBe(false);
   });
 
   it("records failures from tool results", () => {

@@ -5,6 +5,7 @@ export interface RunCall {
   id: string;
   name: string;
   args: ToolCall["arguments"];
+  startedAt: number;
   finished: boolean;
   failed: boolean;
 }
@@ -12,7 +13,7 @@ export interface RunCall {
 export interface ToolRun {
   leaderId: string;
   calls: RunCall[];
-  thinking: boolean;
+  ended: boolean;
 }
 
 export class ToolRuns {
@@ -22,6 +23,10 @@ export class ToolRuns {
 
   runOf(callId: string): ToolRun | undefined {
     return this.runByCallId.get(callId);
+  }
+
+  openRun(): ToolRun | undefined {
+    return this.current;
   }
 
   observe(message: AgentMessage): ToolRun[] {
@@ -53,18 +58,24 @@ export class ToolRuns {
 
     this.current = undefined;
 
-    if (!run?.thinking) return [];
-    run.thinking = false;
+    return run && this.close(run) ? [run] : [];
+  }
 
-    return [run];
+  private close(run: ToolRun): boolean {
+    if (run.ended) return false;
+    run.ended = true;
+
+    return true;
   }
 
   private observeAssistant(content: AssistantMessage["content"]): ToolRun[] {
     const changed = new Set<ToolRun>();
+    const left = new Set<ToolRun>();
 
     for (const block of content) {
       if (block.type === "text" && block.text.trim()) {
-        for (const run of this.endRun()) changed.add(run);
+        if (this.current) left.add(this.current);
+        this.current = undefined;
         continue;
       }
 
@@ -80,11 +91,12 @@ export class ToolRuns {
         continue;
       }
 
-      this.current ??= { leaderId: block.id, calls: [], thinking: false };
+      this.current ??= { leaderId: block.id, calls: [], ended: false };
       this.current.calls.push({
         id: block.id,
         name: block.name,
         args: block.arguments,
+        startedAt: Date.now(),
         finished: false,
         failed: false,
       });
@@ -92,11 +104,8 @@ export class ToolRuns {
       changed.add(this.current);
     }
 
-    const thinking = content.at(-1)?.type === "thinking";
-
-    if (this.current && this.current.thinking !== thinking) {
-      this.current.thinking = thinking;
-      changed.add(this.current);
+    for (const run of left) {
+      if (run !== this.current && this.close(run)) changed.add(run);
     }
 
     return [...changed];
