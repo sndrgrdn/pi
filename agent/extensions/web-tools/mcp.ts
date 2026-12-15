@@ -29,19 +29,19 @@ export interface McpRequestBody {
 
 export type McpResult = Schema.Json;
 
+const decodeMcpEnvelope = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ result: Schema.optionalKey(Schema.Json) })),
+);
+
 export const parseMcpResponse = Effect.fn("MCP.parseResponse")(function* (
   body: string,
 ): Effect.fn.Return<McpResult | undefined, WebSearchError> {
-  const decodeEnvelope = Schema.decodeUnknownSync(
-    Schema.fromJsonString(Schema.Struct({ result: Schema.optionalKey(Schema.Json) })),
-  );
-
   const parse = (payload: string): McpResult | undefined => {
     const trimmed = payload.trim();
 
     if (!trimmed.startsWith("{")) return undefined;
 
-    return decodeEnvelope(trimmed).result;
+    return decodeMcpEnvelope(trimmed).result;
   };
 
   return yield* Effect.try({

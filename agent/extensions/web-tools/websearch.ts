@@ -64,15 +64,19 @@ export default function webSearchOverride(pi: ExtensionAPI) {
           projectTrusted: execCtx.isProjectTrusted(),
         });
 
-        const engine = await resolveEngine(
-          Option.getOrUndefined(decodeEngineSettings(manager.getGlobalSettings())),
-          Option.getOrUndefined(decodeEngineSettings(manager.getProjectSettings())),
-        ).pipe(Effect.runPromise);
+        const { engine, results } = await Effect.gen(function* () {
+          const engine = yield* resolveEngine(
+            Option.getOrUndefined(decodeEngineSettings(manager.getGlobalSettings())),
+            Option.getOrUndefined(decodeEngineSettings(manager.getProjectSettings())),
+          );
 
-        const results = await runWebSearch(
-          { fetch: (input, init) => fetch(input, init) },
-          { query: params.query, engine, signal },
-        ).pipe(Effect.runPromise);
+          const results = yield* runWebSearch(
+            { fetch: (input, init) => fetch(input, init) },
+            { query: params.query, engine, signal },
+          );
+
+          return { engine, results };
+        }).pipe(Effect.runPromise);
 
         interface WebSearchDetailsExtras {
           fullOutputPath?: string;

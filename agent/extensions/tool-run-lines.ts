@@ -20,6 +20,8 @@ type RenderContext = Parameters<RenderCall>[2];
 const decodeRowFields = Schema.decodeUnknownOption(
   Schema.Struct({
     description: Schema.optional(Schema.String),
+    label: Schema.optional(Schema.String),
+    sessionId: Schema.optional(Schema.String),
     path: Schema.optional(Schema.String),
     file_path: Schema.optional(Schema.String),
     pattern: Schema.optional(Schema.String),
@@ -141,6 +143,14 @@ function label(toolName: string, args: Parameters<RenderCall>[0]): string {
       return `WebFetch ${fields?.url ?? ""}`;
     case "websearch":
       return `Web Search "${fields?.query ?? ""}"`;
+    case "subagent": {
+      const target = fields?.label ?? fields?.sessionId;
+
+      return target ? `Subagent ${target}` : "Subagent";
+    }
+
+    case "subagent_cancel":
+      return "Cancel subagents";
     default:
       return toolName;
   }

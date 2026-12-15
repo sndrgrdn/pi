@@ -1,5 +1,0 @@
-{
-  "timeoutMs": 3600000,
-  "checkpointBeforeDeadlineMs": 300000,
-  "activeRunsPrompt": true
-}

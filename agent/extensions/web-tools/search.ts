@@ -30,14 +30,7 @@ export interface WebSearchDetails {
 }
 
 export class WebSearchError extends Schema.TaggedError<WebSearchError>()("WebSearch.Error", {
-  kind: Schema.Union([
-    Schema.Literal("invalidEngine"),
-    Schema.Literal("network"),
-    Schema.Literal("engine"),
-    Schema.Literal("decode"),
-    Schema.Literal("tooLarge"),
-    Schema.Literal("timeout"),
-  ]),
+  kind: Schema.Literals(["invalidEngine", "network", "engine", "decode", "tooLarge", "timeout"]),
   engine: Schema.optionalKey(Schema.String),
   tool: Schema.optionalKey(Schema.String),
   message: Schema.String,
@@ -74,7 +67,7 @@ const EngineSettings = Schema.Struct({
   websearch: Schema.optional(Schema.Struct({ engine: Schema.optional(Schema.String) })),
 });
 
-export type EngineSettingsContract = Schema.Schema.Type<typeof EngineSettings>;
+export type EngineSettingsContract = typeof EngineSettings.Type;
 
 export const decodeEngineSettings = Schema.decodeUnknownOption(EngineSettings);
 

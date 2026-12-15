@@ -53,7 +53,7 @@ export function parseParallelResults(output: {
   });
 }
 
-const decodeParallelOutput = Schema.decodeUnknownSync(ParallelOutput);
+const decodeParallelOutput = Schema.decodeUnknownEffect(ParallelOutput);
 
 export const parallelSearch = Effect.fn("Parallel.search")(function* (
   http: HttpFetchContract,
@@ -78,9 +78,11 @@ export const parallelSearch = Effect.fn("Parallel.search")(function* (
 
   if (result === undefined) return [];
 
-  return yield* Effect.try({
-    try: () => parseParallelResults(decodeParallelOutput(result)),
-    catch: (error) =>
+  const output = yield* decodeParallelOutput(result).pipe(
+    Effect.mapError((error) =>
       createWebSearchError("decode", { engine: "parallel", tool: "web_search", cause: error }),
-  });
+    ),
+  );
+
+  return parseParallelResults(output);
 });

@@ -37,15 +37,15 @@ export const browserUserAgent =
 const opencodeUserAgent = "opencode";
 
 export class WebFetchError extends Schema.TaggedError<WebFetchError>()("WebFetch.Error", {
-  kind: Schema.Union([
-    Schema.Literal("invalidUrl"),
-    Schema.Literal("unsupportedImage"),
-    Schema.Literal("unsupportedFile"),
-    Schema.Literal("tooLarge"),
-    Schema.Literal("timeout"),
-    Schema.Literal("network"),
-    Schema.Literal("conversion"),
-    Schema.Literal("aborted"),
+  kind: Schema.Literals([
+    "invalidUrl",
+    "unsupportedImage",
+    "unsupportedFile",
+    "tooLarge",
+    "timeout",
+    "network",
+    "conversion",
+    "aborted",
   ]),
   url: Schema.optionalKey(Schema.String),
   mime: Schema.optionalKey(Schema.String),

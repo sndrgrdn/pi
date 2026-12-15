@@ -51,7 +51,7 @@ const exaUrl = (key: string | undefined) => {
   return url.toString();
 };
 
-const decodeExaOutput = Schema.decodeUnknownSync(ExaOutput);
+const decodeExaOutput = Schema.decodeUnknownEffect(ExaOutput);
 
 export const exaSearch = Effect.fn("Exa.search")(function* (
   http: HttpFetchContract,
@@ -75,14 +75,13 @@ export const exaSearch = Effect.fn("Exa.search")(function* (
 
   if (result === undefined) return [];
 
-  return yield* Effect.try({
-    try: () => {
-      const output = decodeExaOutput(result);
-      const content = output.content.find((item) => item.text);
-
-      return content ? parseExaResults(content.text) : [];
-    },
-    catch: (error) =>
+  const output = yield* decodeExaOutput(result).pipe(
+    Effect.mapError((error) =>
       createWebSearchError("decode", { engine: "exa", tool: "web_search_exa", cause: error }),
-  });
+    ),
+  );
+
+  const content = output.content.find((item) => item.text);
+
+  return content ? parseExaResults(content.text) : [];
 });
